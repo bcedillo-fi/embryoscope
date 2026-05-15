@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendario de Disponibilidad</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; padding: 20px; min-height: 100vh; }
+  h1 { text-align: center; color: #1e293b; font-size: 1.3rem; margin-bottom: 6px; }
+  .subtitle { text-align: center; color: #64748b; font-size: 0.78rem; margin-bottom: 4px; }
+  .legend { display: flex; justify-content: center; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.72rem; color: #475569; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+  .controls { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 16px; }
+  .controls button { background: #3b82f6; color: white; border: none; border-radius: 8px; padding: 6px 14px; cursor: pointer; font-size: 0.85rem; font-weight: 600; transition: background 0.2s; }
+  .controls button:hover { background: #2563eb; }
+  .week-label { font-weight: 700; color: #1e293b; font-size: 0.95rem; min-width: 220px; text-align: center; }
+  .table-wrapper { overflow-x: auto; border-radius: 14px; box-shadow: 0 4px 24px rgba(0,0,0,0.09); background: white; }
+  table { border-collapse: collapse; width: 100%; min-width: 620px; }
+  thead tr th { background: #1e293b; color: white; padding: 10px 8px; font-size: 0.78rem; font-weight: 600; text-align: center; border-right: 1px solid #334155; }
+  thead tr th:first-child { text-align: left; padding-left: 14px; min-width: 145px; }
+  tbody tr:nth-child(even) { background: #f8fafc; }
+  tbody tr:nth-child(odd) { background: white; }
+  td { padding: 7px 5px; border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; text-align: center; vertical-align: middle; }
+  td:first-child { text-align: left; padding-left: 14px; font-size: 0.82rem; color: #374151; font-weight: 500; min-width: 145px; border-right: 2px solid #cbd5e1; }
+  .toggle { width: 38px; height: 22px; border-radius: 11px; border: none; cursor: pointer; position: relative; display: inline-block; transition: background 0.25s; flex-shrink: 0; }
+  .toggle::after { content: ''; position: absolute; width: 16px; height: 16px; border-radius: 50%; background: white; top: 3px; transition: left 0.25s; box-shadow: 0 1px 4px rgba(0,0,0,0.25); }
+  .toggle.on  { background: #22c55e; }
+  .toggle.on::after  { left: 19px; }
+  .toggle.off { background: #cbd5e1; }
+  .toggle.off::after { left: 3px; }
+  .toggle.blocked { background: #ef4444; cursor: pointer; }
+  .toggle.blocked::after { left: 19px; }
+  .cell-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .cell-label { font-size: 0.6rem; font-weight: 700; }
+  .cell-label.on      { color: #16a34a; }
+  .cell-label.blocked { color: #dc2626; }
+  .cell-label.off     { color: #94a3b8; }
+  .cell-blocked-bg { background: rgba(239,68,68,0.07) !important; }
+  .bulk-row td { background: #334155 !important; padding: 5px; }
+  .bulk-row td:first-child { color: #93c5fd; font-size: 0.72rem; font-weight: 700; background: #334155 !important; }
+  .bulk-btn { font-size: 0.62rem; padding: 3px 6px; border-radius: 6px; border: 1.5px solid; cursor: pointer; font-weight: 700; display: block; margin: 2px auto; transition: opacity 0.15s; }
+  .bulk-btn.all-on  { background: #22c55e; border-color: #16a34a; color: white; }
+  .bulk-btn.all-off { background: #475569; border-color: #334155; color: #cbd5e1; }
+  .bulk-btn:hover { opacity: 0.8; }
+  .stats { display: flex; justify-content: center; gap: 16px; margin-top: 14px; flex-wrap: wrap; }
+  .stat { background: white; border-radius: 10px; padding: 8px 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); text-align: center; }
+  .stat-num { font-size: 1.3rem; font-weight: 800; color: #3b82f6; }
+  .stat-num.red { color: #ef4444; }
+  .stat-label { font-size: 0.7rem; color: #64748b; margin-top: 1px; }
+  .place-name { cursor: pointer; border-bottom: 1px dashed #94a3b8; }
+  .place-name:hover { color: #2563eb; border-bottom-color: #2563eb; }
+</style>
+</head>
+<body>
+
+<h1>📅 Calendario de Disponibilidad</h1>
+<p class="subtitle">Al activar ON → se bloquean automáticamente los 7 días siguientes para ese lugar</p>
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#cbd5e1"></div> Libre</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#22c55e"></div> Activo (inicio del bloqueo)</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div> Bloqueado (automático)</div>
+</div>
+
+<div class="controls">
+  <button onclick="prevWeek()">← Anterior</button>
+  <div class="week-label" id="week-label"></div>
+  <button onclick="nextWeek()">Siguiente →</button>
+</div>
+
+<div class="table-wrapper">
+  <table>
+    <thead id="thead"></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+<div class="stats" id="stats"></div>
+
+<script>
+const DAYS_ES   = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const MONTHS_ES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const N_PLACES  = 15;
+const N_DAYS    = 7;
+const BLOCK_LEN = 7;
+
+let weekOffset = 0;
+let places = Array.from({length: N_PLACES}, (_, i) => `Lugar ${i + 1}`);
+let avail  = {}; // key: `p${p}_abs${absDay}` → 'on' | 'blocked' | 'off'
+
+function epochDay(date) { return Math.floor(date.getTime() / 86400000); }
+
+function getWeekDays() {
+  const now = new Date();
+  const mon = new Date(now);
+  mon.setDate(now.getDate() - now.getDay() + 1 + weekOffset * 7);
+  mon.setHours(0, 0, 0, 0);
+  return Array.from({length: N_DAYS}, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d; });
+}
+
+function ckey(p, abs) { return `p${p}_abs${abs}`; }
+function getState(p, abs) { return avail[ckey(p, abs)] || 'off'; }
+function setState(p, abs, s) { avail[ckey(p, abs)] = s; }
+
+function activate(p, abs) {
+  setState(p, abs, 'on');
+  for (let i = 1; i < BLOCK_LEN; i++) {
+    const t = abs + i;
+    const cur = getState(p, t);
+    if (cur === 'off' || cur === 'blocked') setState(p, t, 'blocked');
+  }
+}
+
+function deactivate(p, abs) {
+  const s = getState(p, abs);
+  if (s === 'on') {
+    setState(p, abs, 'off');
+    for (let i = 1; i < BLOCK_LEN; i++) {
+      const t = abs + i;
+      if (getState(p, t) === 'blocked') setState(p, t, 'off');
+      else break; // hit another anchor
+    }
+  } else if (s === 'blocked') {
+    setState(p, abs, 'off');
+  }
+}
+
+function handleToggle(p, abs) {
+  getState(p, abs) === 'off' ? activate(p, abs) : deactivate(p, abs);
+  render();
+}
+
+function setDay(dayIdx, on) {
+  const abs = epochDay(getWeekDays()[dayIdx]);
+  for (let p = 0; p < N_PLACES; p++) on ? activate(p, abs) : deactivate(p, abs);
+  render();
+}
+
+function setPlace(p, on) {
+  const days = getWeekDays();
+  if (on) {
+    activate(p, epochDay(days[0]));
+  } else {
+    days.forEach(d => { const abs = epochDay(d); if (getState(p, abs) !== 'off') deactivate(p, abs); });
+  }
+  render();
+}
+
+function prevWeek() { weekOffset--; render(); }
+function nextWeek() { weekOffset++; render(); }
+
+function editPlace(idx) {
+  const n = prompt(`Nombre del lugar ${idx + 1}:`, places[idx]);
+  if (n && n.trim()) { places[idx] = n.trim(); render(); }
+}
+
+function render() {
+  const days = getWeekDays();
+  const f = days[0], l = days[6];
+  document.getElementById('week-label').textContent =
+    `${f.getDate()} ${MONTHS_ES[f.getMonth()]} — ${l.getDate()} ${MONTHS_ES[l.getMonth()]} ${l.getFullYear()}`;
+
+  let th = '<tr><th>Lugar</th>';
+  days.forEach(d => {
+    th += `<th>${DAYS_ES[d.getDay()]}<br><span style="font-weight:400;font-size:0.7rem">${d.getDate()}/${d.getMonth()+1}</span></th>`;
+  });
+  th += '<th style="font-size:0.7rem;min-width:90px">Acciones</th></tr>';
+  document.getElementById('thead').innerHTML = th;
+
+  let body = `<tr class="bulk-row"><td>Por día</td>`;
+  for (let d = 0; d < N_DAYS; d++) {
+    body += `<td>
+      <button class="bulk-btn all-on"  onclick="setDay(${d},true)">✓ Activar</button>
+      <button class="bulk-btn all-off" onclick="setDay(${d},false)">✗ Liberar</button>
+    </td>`;
+  }
+  body += `<td></td></tr>`;
+
+  for (let p = 0; p < N_PLACES; p++) {
+    body += `<tr><td><span class="place-name" onclick="editPlace(${p})" title="Editar nombre">✏️ ${places[p]}</span></td>`;
+    for (let d = 0; d < N_DAYS; d++) {
+      const abs   = epochDay(days[d]);
+      const state = getState(p, abs);
+      const tClass = state === 'on' ? 'on' : state === 'blocked' ? 'blocked' : 'off';
+      const lClass = tClass;
+      const lText  = state === 'on' ? 'ACTIVO' : state === 'blocked' ? 'BLOQ' : 'LIBRE';
+      const bgCls  = state === 'blocked' ? 'cell-blocked-bg' : '';
+      body += `<td class="${bgCls}"><div class="cell-wrap">
+        <button class="toggle ${tClass}" onclick="handleToggle(${p},${abs})"></button>
+        <span class="cell-label ${lClass}">${lText}</span>
+      </div></td>`;
+    }
+    body += `<td>
+      <button class="bulk-btn all-on"  onclick="setPlace(${p},true)"  title="Bloquea 7 días desde el lunes">🔒 Bloquear</button>
+      <button class="bulk-btn all-off" onclick="setPlace(${p},false)" title="Libera esta semana">🔓 Liberar</button>
+    </td></tr>`;
+  }
+  document.getElementById('tbody').innerHTML = body;
+
+  let free = 0, active = 0, blocked = 0;
+  days.forEach(d => {
+    const abs = epochDay(d);
+    for (let p = 0; p < N_PLACES; p++) {
+      const s = getState(p, abs);
+      if (s === 'on') active++;
+      else if (s === 'blocked') blocked++;
+      else free++;
+    }
+  });
+  const total = N_PLACES * N_DAYS;
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="stat-num">${free}</div><div class="stat-label">Libres esta semana</div></div>
+    <div class="stat"><div class="stat-num">${active}</div><div class="stat-label">Activaciones</div></div>
+    <div class="stat"><div class="stat-num red">${blocked}</div><div class="stat-label">Bloqueados auto</div></div>
+    <div class="stat"><div class="stat-num">${Math.round((active+blocked)/total*100)}%</div><div class="stat-label">Ocupación</div></div>`;
+}
+
+render();
+</script>
+</body>
+</html>
